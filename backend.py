@@ -1924,49 +1924,17 @@ def scrape_single(page, url):
 
         try:
             # ✅ Human-like wait
-        page.wait_for_timeout(random.randint(800, 2000))
-        product_title = page.locator("#productTitle").first
-        try:
-            product_loaded = bool(
-                product_title.count() > 0
-                and product_title.is_visible()
-                and (product_title.inner_text(timeout=1000) or "").strip()
-            )
-        except Exception:
-            product_loaded = False
-        if not product_loaded:
-            retry_separator = "&" if "?" in url else "?"
-            retry_url = f"{url}{retry_separator}_scrape_retry={random.randint(10000, 999999)}"
-            page.goto(
-                retry_url,
-                timeout=PAGE_NAVIGATION_TIMEOUT_MS,
-                wait_until="domcontentloaded"
-            )
-            page.wait_for_load_state("domcontentloaded", timeout=PAGE_NAVIGATION_TIMEOUT_MS)
-            page.wait_for_timeout(1500)
-
-        detected_asin = get_detected_page_asin(page)
-        if not original_asin:
-            original_asin = detected_asin
-        if not original_asin:
-            return build_not_found_result(url, None, "Invalid ASIN URL")
-        if detected_asin and detected_asin != original_asin:
-            return build_not_found_result(url, original_asin)
-
-        current_url = page.url
-        current_asin = extract_asin_from_url(current_url)
-        if detected_asin is None and current_asin and current_asin != original_asin:
-            return build_not_found_result(url, original_asin)
-
-        # 👇 HUMAN SCROLL
-        for _ in range(random.randint(2, 4)):
-            page.mouse.wheel(0, random.randint(500, 1200))
-            time.sleep(random.uniform(0.3, 0.8))
-
-        # TITLE
-        title = extract_text(page, ["#productTitle", "#title", "h1.a-size-large"])
-        if not title:
-            for _ in range(2):
+            page.wait_for_timeout(random.randint(800, 2000))
+            product_title = page.locator("#productTitle").first
+            try:
+                product_loaded = bool(
+                    product_title.count() > 0
+                    and product_title.is_visible()
+                    and (product_title.inner_text(timeout=1000) or "").strip()
+                )
+            except Exception:
+                product_loaded = False
+            if not product_loaded:
                 retry_separator = "&" if "?" in url else "?"
                 retry_url = f"{url}{retry_separator}_scrape_retry={random.randint(10000, 999999)}"
                 page.goto(
@@ -1976,76 +1944,108 @@ def scrape_single(page, url):
                 )
                 page.wait_for_load_state("domcontentloaded", timeout=PAGE_NAVIGATION_TIMEOUT_MS)
                 page.wait_for_timeout(1500)
-                title = extract_text(page, ["#productTitle", "#title", "h1.a-size-large"])
-                if title:
-                    break
-        if not title:
-            return build_not_found_result(
-                url,
-                original_asin,
-                "Product page content unavailable"
-            )
 
-        # ✅ FINAL ASIN VALIDATION
-        final_page_asin = get_detected_page_asin(page)
-        if final_page_asin and final_page_asin != original_asin:
-            return build_not_found_result(url, original_asin)
+            detected_asin = get_detected_page_asin(page)
+            if not original_asin:
+                original_asin = detected_asin
+            if not original_asin:
+                return build_not_found_result(url, None, "Invalid ASIN URL")
+            if detected_asin and detected_asin != original_asin:
+                return build_not_found_result(url, original_asin)
 
-        availability = ""
-        try:
-            availability = (page.locator("#availability").inner_text(timeout=3000) or "").strip()
-        except:
+            current_url = page.url
+            current_asin = extract_asin_from_url(current_url)
+            if detected_asin is None and current_asin and current_asin != original_asin:
+                return build_not_found_result(url, original_asin)
+
+            # 👇 HUMAN SCROLL
+            for _ in range(random.randint(2, 4)):
+                page.mouse.wheel(0, random.randint(500, 1200))
+                time.sleep(random.uniform(0.3, 0.8))
+
+            # TITLE
+            title = extract_text(page, ["#productTitle", "#title", "h1.a-size-large"])
+            if not title:
+                for _ in range(2):
+                    retry_separator = "&" if "?" in url else "?"
+                    retry_url = f"{url}{retry_separator}_scrape_retry={random.randint(10000, 999999)}"
+                    page.goto(
+                        retry_url,
+                        timeout=PAGE_NAVIGATION_TIMEOUT_MS,
+                        wait_until="domcontentloaded"
+                    )
+                    page.wait_for_load_state("domcontentloaded", timeout=PAGE_NAVIGATION_TIMEOUT_MS)
+                    page.wait_for_timeout(1500)
+                    title = extract_text(page, ["#productTitle", "#title", "h1.a-size-large"])
+                    if title:
+                        break
+            if not title:
+                return build_not_found_result(
+                    url,
+                    original_asin,
+                    "Product page content unavailable"
+                )
+
+            # ✅ FINAL ASIN VALIDATION
+            final_page_asin = get_detected_page_asin(page)
+            if final_page_asin and final_page_asin != original_asin:
+                return build_not_found_result(url, original_asin)
+
+            availability = ""
             try:
-                availability = (page.locator("#availability").text_content(timeout=3000) or "").strip()
+                availability = (page.locator("#availability").inner_text(timeout=3000) or "").strip()
             except:
-                pass
+                try:
+                    availability = (page.locator("#availability").text_content(timeout=3000) or "").strip()
+                except:
+                    pass
 
-        stock_status = extract_stock_status(availability)
+            stock_status = extract_stock_status(availability)
 
-        if stock_status == "Currently unavailable":
-            price = "Not found"
-            mrp = "Not found"
-        else:
-            price = extract_price(page)
-            mrp = extract_mrp(page)
+            if stock_status == "Currently unavailable":
+                price = "Not found"
+                mrp = "Not found"
+            else:
+                price = extract_price(page)
+                mrp = extract_mrp(page)
 
-        best_sellers_ranking = extract_best_sellers_ranking(page)
-        rating = extract_rating(page)
-        reviews = extract_review_count(page)
+            best_sellers_ranking = extract_best_sellers_ranking(page)
+            rating = extract_rating(page)
+            reviews = extract_review_count(page)
 
-        deal_tag = extract_deal_tag(page)
+            deal_tag = extract_deal_tag(page)
 
-        # SELLER
-        seller = extract_text(
-            page,
-            [
-                "#sellerProfileTriggerId",
-                "#merchant-info",
-                "#buyboxTabularTruncate-1 .tabular-buybox-text",
-                "#bylineInfo"
-            ]
-        ) or "N/A"
+            # SELLER
+            seller = extract_text(
+                page,
+                [
+                    "#sellerProfileTriggerId",
+                    "#merchant-info",
+                    "#buyboxTabularTruncate-1 .tabular-buybox-text",
+                    "#bylineInfo"
+                ]
+            ) or "N/A"
 
-        # VARIATION EXTRACTION
-        variation, variation_deps = extract_variation_info(page)
+            # VARIATION EXTRACTION
+            variation, variation_deps = extract_variation_info(page)
 
-        return {
-            "ASIN": original_asin,
-            "URL": url,
-            "Title": title,
-            "Best Sellers Ranking": best_sellers_ranking,
-            "ratings": rating,
-            "reviews": reviews,
-            "sales_price": price,
-            "MRP": mrp,
-            "buybox_winner": seller,
-            "deal_tag": deal_tag,
-            "stock_status": stock_status,
-            "Variation": variation,
-            "Variation Dependencies": variation_deps
-        }
+            return {
+                "ASIN": original_asin,
+                "URL": url,
+                "Title": title,
+                "Best Sellers Ranking": best_sellers_ranking,
+                "ratings": rating,
+                "reviews": reviews,
+                "sales_price": price,
+                "MRP": mrp,
+                "buybox_winner": seller,
+                "deal_tag": deal_tag,
+                "stock_status": stock_status,
+                "Variation": variation,
+                "Variation Dependencies": variation_deps
+            }
 
-    except Exception as e:
+        except Exception as e:
         return {
             "ASIN": "N/A",
             "URL": url,
