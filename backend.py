@@ -1105,7 +1105,7 @@ RATING_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*out of 5", re.IGNORECASE)
 COUNT_PATTERN = re.compile(r"([\d,]+)")
 BEST_SELLERS_RANK_PATTERN = re.compile(r"#[\d,]+\s+in\s+.*?(?=\s+#\d|$)")
 LOW_STOCK_PATTERN = re.compile(r"only\s+\d+\s+left in stock", re.IGNORECASE)
-PAGE_NAVIGATION_TIMEOUT_MS = 45000
+PAGE_NAVIGATION_TIMEOUT_MS = 120000
 OUTPUT_COLUMNS = [
     "ASIN",
     "URL",
@@ -1700,6 +1700,13 @@ def create_scrape_page(browser):
     });
     """)
 
+    # Additional stealth: hide automation indicators
+    page.add_init_script("""
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Array;
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Promise;
+    delete window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol;
+    """)
+
     return page
 
 
@@ -1895,9 +1902,17 @@ def extract_variation_info(page):
 def scrape_single(page, url):
     original_asin = extract_asin_from_url(url)
 
-    try:
-        page.goto(url, timeout=PAGE_NAVIGATION_TIMEOUT_MS, wait_until="domcontentloaded")
-        page.wait_for_load_state("domcontentloaded", timeout=PAGE_NAVIGATION_TIMEOUT_MS)
+    # Retry logic for navigation
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            page.goto(url, timeout=PAGE_NAVIGATION_TIMEOUT_MS, wait_until="domcontentloaded")
+            page.wait_for_load_state("domcontentloaded", timeout=PAGE_NAVIGATION_TIMEOUT_MS)
+            break
+        except Exception as e:
+            if attempt == max_retries - 1:
+                raise
+            time.sleep(5 * (attempt + 1))  # Exponential backoff: 5s, 10s, 15s
 
         issue = detect_page_issue(page)
         if issue == "captcha":
@@ -2069,13 +2084,25 @@ def scrape_amazon_job(job_id, urls, custom_sheet_name=None):
 
     try:
         with sync_playwright() as p:
+            # Proxy support via environment variable
+            # Format: http://username:password@proxy_ip:port
+            proxy_url = os.environ.get("PROXY_URL")
+            proxy_config = {"server": proxy_url} if proxy_url else None
+            
+            launch_args = [
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--disable-web-security",
+                "--disable-features=IsolateOrigins,site-per-process",
+                "--disable-site-isolation-trials",
+            ]
+            
             browser = p.chromium.launch(
                 headless=True,
-                args=[
-                    "--disable-blink-features=AutomationControlled",
-                    "--no-sandbox",
-                    "--disable-dev-shm-usage"
-                ]
+                proxy=proxy_config,
+                args=launch_args
             )
 
             pool_size = max(1, min(3, total))
@@ -2117,7 +2144,7 @@ def scrape_amazon_job(job_id, urls, custom_sheet_name=None):
                         except:
                             pass
 
-                time.sleep(random.uniform(0.6, 1.5))
+                time.sleep(random.uniform(3.0, 5.0))
 
             for page in pages:
                 try:
