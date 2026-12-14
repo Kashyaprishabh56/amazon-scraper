@@ -1922,7 +1922,8 @@ def scrape_single(page, url):
         if issue == "page_not_found":
             return build_not_found_result(url, original_asin)
 
-        # ✅ Human-like wait
+        try:
+            # ✅ Human-like wait
         page.wait_for_timeout(random.randint(800, 2000))
         product_title = page.locator("#productTitle").first
         try:
