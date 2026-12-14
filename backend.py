@@ -2046,21 +2046,21 @@ def scrape_single(page, url):
             }
 
         except Exception as e:
-        return {
-            "ASIN": "N/A",
-            "URL": url,
-            "Title": "ERROR",
-            "Best Sellers Ranking": "ERROR",
-            "ratings": "ERROR",
-            "reviews": "ERROR",
-            "sales_price": "ERROR",
-            "MRP": "ERROR",
-            "buybox_winner": str(e),
-            "deal_tag": "ERROR",
-            "stock_status": "ERROR",
-            "Variation": "No",
-            "Variation Dependencies": "Not found"
-        }
+            return {
+                "ASIN": "N/A",
+                "URL": url,
+                "Title": "ERROR",
+                "Best Sellers Ranking": "ERROR",
+                "ratings": "ERROR",
+                "reviews": "ERROR",
+                "sales_price": "ERROR",
+                "MRP": "ERROR",
+                "buybox_winner": str(e),
+                "deal_tag": "ERROR",
+                "stock_status": "ERROR",
+                "Variation": "No",
+                "Variation Dependencies": "Not found"
+            }
 
 
 # ==========================
