@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: amazon-scraper
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: |
+      pip install -r requirements.txt
+      playwright install chromium
+    startCommand: python backend.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: GOOGLE_CREDENTIALS_JSON
+        sync: false
+    # Auto-deploys on push to main
+    # Your app will be at: https://amazon-scraper.onrender.com
